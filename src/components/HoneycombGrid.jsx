@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useTheme } from "../context/ThemeContext";
 import ProjectCard from "./ProjectCard";
-import HexPattern from "./HexPattern";
 
 function hexVars(vw) {
   // HW capped so total grid height (HW×2.8861 + 60px) never exceeds 100vh
@@ -110,9 +109,17 @@ export default function HoneycombGrid({ projects, onNavigate, widthVw = 52, show
     return (
       <div
         key={slotIdx}
-        style={{ position: "relative", width: HW, height: HH, flexShrink: 0 }}
-        onMouseEnter={() => setHoveredIdx(slotIdx)}
-        onMouseLeave={() => setHoveredIdx(null)}
+        style={{
+          position: "relative",
+          width: HW,
+          height: HH,
+          flexShrink: 0,
+          // Cellule centrale vide : transparente aux événements pointeur pour
+          // que le motif 3D d'arrière-plan en dessous reste survolable.
+          pointerEvents: project ? "auto" : "none",
+        }}
+        onMouseEnter={project ? () => setHoveredIdx(slotIdx) : undefined}
+        onMouseLeave={project ? () => setHoveredIdx(null) : undefined}
       >
         {/* Side label */}
         {project && showLabels && (
@@ -131,9 +138,11 @@ export default function HoneycombGrid({ projects, onNavigate, widthVw = 52, show
           </div>
         )}
 
-        {/* Hex content */}
-        <div style={{ position: "absolute", inset: 0 }}>
-          {project ? (
+        {/* Hex content — la cellule centrale (project === null) reste vide et
+            transparente : le motif 3D d'arrière-plan (voir HomePage) est
+            visible au travers plutôt que d'être rendu ici, clippé. */}
+        {project && (
+          <div style={{ position: "absolute", inset: 0 }}>
             <ProjectCard
               project={project}
               index={projectIdx}
@@ -142,16 +151,19 @@ export default function HoneycombGrid({ projects, onNavigate, widthVw = 52, show
               hexShape
               compactScale={1.4}
             />
-          ) : (
-            <HexPattern />
-          )}
-        </div>
+          </div>
+        )}
       </div>
     );
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", padding: "24px 8px" }}>
+    // pointerEvents "none" ici et sur chaque ligne : la boîte d'un conteneur
+    // flex couvre aussi ses "gap", donc sans ça les interstices entre
+    // hexagones (et la cellule centrale vide) bloqueraient le survol du
+    // motif 3D d'arrière-plan en dessous. Chaque cellule avec un projet
+    // réaffirme "auto" (voir renderSlot) pour rester cliquable.
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", padding: "24px 8px", pointerEvents: "none" }}>
       {ROWS.map((row, ri) => (
         <div
           key={ri}
@@ -160,6 +172,7 @@ export default function HoneycombGrid({ projects, onNavigate, widthVw = 52, show
             gap: "10px",
             marginTop: ri > 0 ? NEG : 0,
             paddingLeft: row.offset ? OFFSET : 0,
+            pointerEvents: "none",
           }}
         >
           {row.slotIndices.map(slotIdx => renderSlot(slotIdx))}

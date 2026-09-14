@@ -148,7 +148,7 @@ function buildCSS(count) {
 // ── Path data — 96 paths from Motif-Hexa.svg ─────────────────────────────────
 // Inner (0–23) → Outter (24–47) → Border (48–95)
 // Within each group: directions A→F (Inner/Outter), A→L (Border), sub-shapes 1→4
-const PATHS = [
+export const PATHS = [
   // Inner A
   "M46.272,25.894L60.14,49.957L62.249,46.303L50.473,25.908L46.272,25.894Z",
   "M55.292,30.913L58.179,25.912L62.391,25.907L57.394,34.562L55.292,30.913Z",
@@ -274,8 +274,8 @@ const PATHS = [
 const ANIMATION_CSS = buildCSS(PATHS.length);
 
 // Transforms from Motif-Hexa.svg (45° tilt)
-const OUTER_T = "matrix(0.896552,0,0,0.983607,2.689655,10.819672)";
-const INNER_T = "matrix(0.965951,-0.508333,0.557692,0.880459,-31.847724,34.742859)";
+export const OUTER_T = "matrix(0.896552,0,0,0.983607,2.689655,10.819672)";
+export const INNER_T = "matrix(0.965951,-0.508333,0.557692,0.880459,-31.847724,34.742859)";
 
 export default function HexPattern() {
   const { tokens: T } = useTheme();

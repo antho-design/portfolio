@@ -20,6 +20,9 @@ import Footer from "./components/Footer";
 import ProjectPage from "./components/ProjectPage";
 import LegalPage from "./components/LegalPage";
 import MotifSVG from "./components/MotifSVG";
+import HexScene from "./components/HexScene";
+
+const ABOUT_MOTIF_SIZE = { width: 432, height: 432 };
 
 const FILTER_ALIASES = {
   UI: ["UI", "UI design", "UI Design"],
@@ -114,7 +117,7 @@ function SwitchBtn({ active, onClick, children, ariaLabel }) {
   );
 }
 
-function HomePage({ onNavigate }) {
+function HomePage({ onNavigate, transitioning }) {
   const [loaded, setLoaded] = useState(false);
   const { isMobile, isTablet } = useBreakpoint();
   const { projects } = useContent();
@@ -261,9 +264,21 @@ function HomePage({ onNavigate }) {
         display: "grid",
         gridTemplateColumns: "14% 72% 14%",
         overflow: "hidden",
+        position: "relative",
       }}>
+        {/* Fond 3D — visible dans les interstices du honeycomb et la cellule centrale, vide.
+            Démonté dès qu'une transition démarre : sinon son Canvas reste actif en même
+            temps que celui de la transition (HomePage ne se démonte réellement que
+            plusieurs centaines de ms plus tard), ce qui empêche le second de s'initialiser. */}
+        {!transitioning && (
+          <div style={{ position: "absolute", inset: 0, zIndex: 0 }}>
+            <HexScene color={T.accent} bgColor={T.bg} cameraDistance={21.73} columnWidthFraction={0.68} fallback={null} />
+          </div>
+        )}
+
         {/* Col gauche : identité compacte */}
         <div style={{
+          position: "relative", zIndex: 1,
           display: "flex", flexDirection: "column",
           justifyContent: "space-between",
           padding: "40px 16px 40px 24px",
@@ -303,13 +318,16 @@ function HomePage({ onNavigate }) {
           </div>
         </div>
 
-        {/* Col centrale : honeycomb élargi */}
-        <div style={{ ...anim(0.1), display: "flex", alignItems: "center", justifyContent: "center" }}>
+        {/* Col centrale : honeycomb élargi — pointerEvents none : sinon cette
+            boîte de centrage capte les clics avant le motif 3D d'arrière-plan
+            ou les cartes projet (qui réaffirment "auto" elles-mêmes). */}
+        <div style={{ ...anim(0.1), position: "relative", zIndex: 1, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
           <HoneycombGrid projects={projects.filter(p => !p.parentId)} onNavigate={onNavigate} widthVw={68} showLabels={false} />
         </div>
 
         {/* Col droite : switches + liens */}
         <div style={{
+          position: "relative", zIndex: 1,
           display: "flex", flexDirection: "column",
           justifyContent: "space-between", alignItems: "flex-end",
           padding: "36px 24px 40px 16px",
@@ -397,11 +415,21 @@ function HomePage({ onNavigate }) {
         display: "grid",
         gridTemplateColumns: "24% 52% 24%",
         overflow: "hidden",
+        position: "relative",
       }}
     >
+      {/* Fond 3D — voir le commentaire équivalent du layout tablette plus haut. */}
+      {!transitioning && (
+        <div style={{ position: "absolute", inset: 0, zIndex: 0 }}>
+          <HexScene color={T.accent} bgColor={T.bg} cameraDistance={21.73} columnWidthFraction={0.52} fallback={null} />
+        </div>
+      )}
+
       {/* ── Colonne gauche : identité ── */}
       <div
         style={{
+          position: "relative",
+          zIndex: 1,
           display: "flex",
           flexDirection: "column",
           justifyContent: "flex-start",
@@ -477,14 +505,18 @@ function HomePage({ onNavigate }) {
         </div>
       </div>
 
-      {/* ── Colonne centrale : grille hexagonale 2-3-2 ── */}
-      <div style={{ ...anim(0.1), display: "flex", alignItems: "center", justifyContent: "center" }}>
+      {/* ── Colonne centrale : grille hexagonale 2-3-2 — pointerEvents none :
+          sinon cette boîte de centrage capte les clics avant le motif 3D
+          d'arrière-plan ou les cartes projet (qui réaffirment "auto"). ── */}
+      <div style={{ ...anim(0.1), position: "relative", zIndex: 1, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
         <HoneycombGrid projects={projects.filter(p => !p.parentId)} onNavigate={onNavigate} />
       </div>
 
       {/* ── Colonne droite : switches + CV + Mon Parcours ── */}
       <div
         style={{
+          position: "relative",
+          zIndex: 1,
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
@@ -674,20 +706,37 @@ function RouteTransition({ transition }) {
             transition: `opacity .6s ${curve}`,
           }}
         />
-        <MotifSVG
-          size={432}
+        <HexScene
           color="#D9D4CC"
-          opacity={expanded ? 0.24 : 0.12}
-          outerOpacity={expanded ? 0.14 : 0.08}
+          cameraDistance={9}
+          fixedSize={ABOUT_MOTIF_SIZE}
           style={{
             position: "absolute",
             top: 92,
             right: -108,
-            filter:
-              "drop-shadow(1px 1px 0 rgba(255,255,255,0.82)) drop-shadow(-1px -1px 0 rgba(176,168,156,0.16))",
+            width: 432,
+            height: 432,
             mixBlendMode: "multiply",
+            opacity: expanded ? 0.24 : 0.12,
             transition: `opacity .6s ${curve}`,
           }}
+          fallback={
+            <MotifSVG
+              size={432}
+              color="#D9D4CC"
+              opacity={expanded ? 0.24 : 0.12}
+              outerOpacity={expanded ? 0.14 : 0.08}
+              style={{
+                position: "absolute",
+                top: 92,
+                right: -108,
+                filter:
+                  "drop-shadow(1px 1px 0 rgba(255,255,255,0.82)) drop-shadow(-1px -1px 0 rgba(176,168,156,0.16))",
+                mixBlendMode: "multiply",
+                transition: `opacity .6s ${curve}`,
+              }}
+            />
+          }
         />
         <div
           style={{
@@ -742,18 +791,33 @@ function RouteTransition({ transition }) {
           ].join(", "),
         }}
       >
-        <div
+        <HexScene
+          color={colors.to}
+          cameraDistance={9}
           style={{
             position: "absolute",
             inset: 0,
-            backgroundImage: HEX_MESH_BG,
-            backgroundRepeat: "repeat",
-            opacity: closing ? 0.2 : 0.58,
             mixBlendMode: "screen",
             maskImage: "radial-gradient(circle at center, black 74%, transparent 100%)",
             WebkitMaskImage: "radial-gradient(circle at center, black 74%, transparent 100%)",
+            opacity: closing ? 0.2 : 0.58,
             transition: `opacity .55s ease-out`,
           }}
+          fallback={
+            <div
+              style={{
+                position: "absolute",
+                inset: 0,
+                backgroundImage: HEX_MESH_BG,
+                backgroundRepeat: "repeat",
+                opacity: closing ? 0.2 : 0.58,
+                mixBlendMode: "screen",
+                maskImage: "radial-gradient(circle at center, black 74%, transparent 100%)",
+                WebkitMaskImage: "radial-gradient(circle at center, black 74%, transparent 100%)",
+                transition: `opacity .55s ease-out`,
+              }}
+            />
+          }
         />
       </div>
     );
@@ -763,6 +827,7 @@ function RouteTransition({ transition }) {
   const expanded = phase !== "idle";
   const faded = phase === "fade";
   const curve = "cubic-bezier(.52,0,.24,1)";
+  const VIEWPORT_SIZE = { width: window.innerWidth, height: window.innerHeight };
 
   const contentOpacity = (delay) => ({
     opacity: faded ? 0 : expanded ? 1 : 0,
@@ -799,19 +864,45 @@ function RouteTransition({ transition }) {
           : "0 20px 50px rgba(26,75,92,0.16)",
       }}
     >
-      {/* Grille décorative */}
-      <div
+      {/* Grille décorative — taille fixe (viewport) + position compensée plutôt
+          que 100%/inset:0 du panneau : le panneau lui-même anime width/height
+          en CSS, et un Canvas WebGL qui suit cette taille en direct via
+          ResizeObserver reste invisible jusqu'à la fin de l'animation
+          (le navigateur retarde le ResizeObserver tant que le parent est en
+          cours de transition de layout). Ici le Canvas garde une taille
+          constante dès le montage ; c'est le panneau (overflow:hidden) qui
+          fait le cadrage. */}
+      <HexScene
+        color={colors.to}
+        cameraDistance={9}
+        fixedSize={VIEWPORT_SIZE}
         style={{
           position: "absolute",
-          inset: 0,
-          backgroundImage: HEX_MESH_BG,
-          backgroundRepeat: "repeat",
-          opacity: expanded ? 0.58 : 0.32,
+          width: "100vw",
+          height: "100vh",
+          left: expanded ? 0 : -rect.left,
+          top: expanded ? 0 : -rect.top,
           mixBlendMode: "screen",
           maskImage: "radial-gradient(circle at center, black 74%, transparent 100%)",
           WebkitMaskImage: "radial-gradient(circle at center, black 74%, transparent 100%)",
-          transition: `opacity .6s ${curve}`,
+          opacity: expanded ? 0.58 : 0.32,
+          transition: [`left .90s ${curve}`, `top .90s ${curve}`, `opacity .6s ${curve}`].join(", "),
         }}
+        fallback={
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              backgroundImage: HEX_MESH_BG,
+              backgroundRepeat: "repeat",
+              opacity: expanded ? 0.58 : 0.32,
+              mixBlendMode: "screen",
+              maskImage: "radial-gradient(circle at center, black 74%, transparent 100%)",
+              WebkitMaskImage: "radial-gradient(circle at center, black 74%, transparent 100%)",
+              transition: `opacity .6s ${curve}`,
+            }}
+          />
+        }
       />
       <div
         style={{
@@ -1250,7 +1341,7 @@ export default function App() {
           onNavigate={navigate}
         />
       ) : (
-        <HomePage onNavigate={navigate} />
+        <HomePage onNavigate={navigate} transitioning={!!routeTransition} />
       )}
       <RouteTransition transition={routeTransition} />
       <BackToTopButton visible={showBackToTop} />
