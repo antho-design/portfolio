@@ -133,16 +133,13 @@ export default function ProjectCard({ project, index, onNavigate, compact = fals
     zIndex: 3,
   };
 
+  // L'accueil part en onde depuis le centre de la carte (voir navigate dans App).
   const handleClick = (event) => {
     const rect = event.currentTarget.getBoundingClientRect();
     onNavigate?.(`/projects/${project.id}`, {
       transition: {
-        type: "project",
-        projectId: project.id,
-        title: project.title,
-        subtitle: project.subtitle,
-        tasks: project.tasks,
-        rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+        type: "wave",
+        origin: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
       },
     });
   };
@@ -156,7 +153,7 @@ export default function ProjectCard({ project, index, onNavigate, compact = fals
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
-            onNavigate?.(`/projects/${project.id}`);
+            handleClick(event);
           }
         }}
         onMouseEnter={() => setHovered(true)}

@@ -6,6 +6,14 @@ import { useTheme } from "../context/ThemeContext";
 import { UI } from "../data/translations";
 
 
+// Point de départ de l'onde de transition : le point de clic, ou le centre de
+// l'élément quand le clic vient du clavier (clientX/Y à 0).
+function waveOrigin(event) {
+  if (event.clientX || event.clientY) return { x: event.clientX, y: event.clientY };
+  const rect = event.currentTarget.getBoundingClientRect();
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+}
+
 export default function Navbar({ activeSection, currentPath, onNavigate }) {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -178,7 +186,7 @@ export default function Navbar({ activeSection, currentPath, onNavigate }) {
             if (currentPath === "/") return;
             event.preventDefault();
             if (currentPath.startsWith("/projects/") && !isMobile) {
-              onNavigate("/", { transition: { type: "back-project" } });
+              onNavigate("/", { transition: { type: "wave", origin: waveOrigin(event) } });
             } else {
               onNavigate("/");
             }
@@ -258,7 +266,7 @@ export default function Navbar({ activeSection, currentPath, onNavigate }) {
 
                     if (l.href === "/" && currentPath.startsWith("/projects/") && !isMobile) {
                       event.preventDefault();
-                      onNavigate("/", { transition: { type: "back-project" } });
+                      onNavigate("/", { transition: { type: "wave", origin: waveOrigin(event) } });
                       return;
                     }
 

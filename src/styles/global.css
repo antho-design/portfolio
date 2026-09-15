@@ -15,6 +15,30 @@ body {
   transition: background 0.4s ease, color 0.4s ease;
 }
 
+/* Transition accueil → projet (voir HomePage/navigate dans App) : chaque bloc
+   marqué s'efface avec un délai proportionnel à sa distance au point de clic
+   (--exit-delay), et plus rien n'est cliquable pendant la sortie. */
+[data-exiting],
+[data-exiting] * {
+  pointer-events: none !important;
+}
+
+[data-exiting] [data-exit-wave] {
+  opacity: 0 !important;
+  transform: scale(0.96) !important;
+  transition:
+    opacity 0.6s ease var(--exit-delay, 0s),
+    transform 0.7s cubic-bezier(0.4, 0, 0.2, 1) var(--exit-delay, 0s) !important;
+}
+
+/* Pendant la pause et l'onde inversée, le motif passe au-dessus de la page
+   projet : dégradé d'opacité retiré (posé en ligne par HexCanvas), retiré
+   dès la pause pour que ce changement coûteux ne tombe pas pendant l'onde. */
+[data-reveal-stage] canvas {
+  mask-image: none !important;
+  -webkit-mask-image: none !important;
+}
+
 ::selection {
   background: #E8F1F4;
   color: #1A4B5C;

@@ -1337,11 +1337,19 @@ function ProjectNavCard({ project, onNavigate }) {
   const meshSvg = `<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${H}'><path d='${meshD}' stroke='rgba(255,255,255,0.09)' stroke-width='0.6' fill='none'/></svg>`;
   const meshUrl = `url("data:image/svg+xml,${encodeURIComponent(meshSvg)}")`;
 
+  // Changement de projet en ondes depuis le centre de la carte (voir navigate dans App).
+  const goToProject = (event) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    onNavigate(`/projects/${project.id}`, {
+      transition: { type: "wave", origin: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } },
+    });
+  };
+
   return (
     <div
       role="button" tabIndex={0}
-      onClick={() => onNavigate(`/projects/${project.id}`)}
-      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onNavigate(`/projects/${project.id}`); } }}
+      onClick={goToProject}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goToProject(e); } }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{

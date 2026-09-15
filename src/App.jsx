@@ -1,10 +1,10 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useTheme } from "./context/ThemeContext";
 import { UI } from "./data/translations";
 import { useBreakpoint } from "./hooks/useBreakpoint";
 import { useContent } from "./hooks/useContent";
 import { useLanguage } from "./context/LanguageContext";
-import { BLUEPRINT_AURA_BG, HEX_MESH_BG, PROJECT_COLORS, CV_URL, LINKEDIN_URL } from "./data/constants";
+import { BLUEPRINT_AURA_BG, CV_URL, LINKEDIN_URL } from "./data/constants";
 import {
   ProgressBar,
   Reveal,
@@ -21,8 +21,17 @@ import ProjectPage from "./components/ProjectPage";
 import LegalPage from "./components/LegalPage";
 import MotifSVG from "./components/MotifSVG";
 import HexScene from "./components/HexScene";
+import { hasWebGL, prefersReducedMotion } from "./utils/webgl";
+import {
+  COVER_MS,
+  EXIT_DOM_SPREAD_S,
+  EXIT_MS,
+  PAUSE_MS,
+  REVEAL_MS,
+} from "./utils/projectTransition";
 
 const ABOUT_MOTIF_SIZE = { width: 432, height: 432 };
+
 
 const FILTER_ALIASES = {
   UI: ["UI", "UI design", "UI Design"],
@@ -117,13 +126,30 @@ function SwitchBtn({ active, onClick, children, ariaLabel }) {
   );
 }
 
-function HomePage({ onNavigate, transitioning }) {
+function HomePage({ onNavigate, exitOrigin, cellsRef, labelHoverRef }) {
   const [loaded, setLoaded] = useState(false);
   const { isMobile, isTablet } = useBreakpoint();
   const { projects } = useContent();
   const { lang, toggle: toggleLang } = useLanguage();
   const { tokens: T, theme, toggle: toggleTheme } = useTheme();
   const th = UI[lang].hero;
+  const rootRef = useRef(null);
+
+  // Sortie vers un projet : chaque bloc s'efface avec un délai proportionnel
+  // à sa distance au point de clic (règles CSS [data-exiting] dans
+  // global.css). Posé avant le paint, en même temps que l'attribut.
+  useLayoutEffect(() => {
+    if (!exitOrigin || !rootRef.current) return;
+    const farthest = Math.hypot(
+      Math.max(exitOrigin.x, window.innerWidth - exitOrigin.x),
+      Math.max(exitOrigin.y, window.innerHeight - exitOrigin.y)
+    );
+    rootRef.current.querySelectorAll("[data-exit-wave]").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      const d = Math.hypot(r.left + r.width / 2 - exitOrigin.x, r.top + r.height / 2 - exitOrigin.y);
+      el.style.setProperty("--exit-delay", `${((d / farthest) * EXIT_DOM_SPREAD_S).toFixed(3)}s`);
+    });
+  }, [exitOrigin]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setLoaded(true), 80);
@@ -259,22 +285,14 @@ function HomePage({ onNavigate, transitioning }) {
   if (isTablet) {
     /* ── Layout tablette : 3 colonnes, honeycomb élargi ── */
     return (
-      <div style={{
+      <div ref={rootRef} data-exiting={exitOrigin ? "" : undefined} style={{
         height: "100vh",
         display: "grid",
         gridTemplateColumns: "14% 72% 14%",
         overflow: "hidden",
         position: "relative",
       }}>
-        {/* Fond 3D — visible dans les interstices du honeycomb et la cellule centrale, vide.
-            Démonté dès qu'une transition démarre : sinon son Canvas reste actif en même
-            temps que celui de la transition (HomePage ne se démonte réellement que
-            plusieurs centaines de ms plus tard), ce qui empêche le second de s'initialiser. */}
-        {!transitioning && (
-          <div style={{ position: "absolute", inset: 0, zIndex: 0 }}>
-            <HexScene color={T.accent} bgColor={T.bg} cameraDistance={21.73} columnWidthFraction={0.68} fallback={null} />
-          </div>
-        )}
+        {/* Fond 3D : voir HomeBackdrop (monté au niveau de l'App). */}
 
         {/* Col gauche : identité compacte */}
         <div style={{
@@ -283,7 +301,7 @@ function HomePage({ onNavigate, transitioning }) {
           justifyContent: "space-between",
           padding: "40px 16px 40px 24px",
         }}>
-          <div style={anim(0.2)}>
+          <div data-exit-wave style={anim(0.2)}>
             <span style={{
               fontFamily: "'Work Sans', sans-serif",
               fontSize: "clamp(8px, 0.65vw, 10px)",
@@ -301,7 +319,7 @@ function HomePage({ onNavigate, transitioning }) {
               </h1>
             </div>
           </div>
-          <div style={anim(0.5)}>
+          <div data-exit-wave style={anim(0.5)}>
             <a
               href="/legal"
               onClick={(e) => { e.preventDefault(); onNavigate("/legal"); }}
@@ -322,7 +340,7 @@ function HomePage({ onNavigate, transitioning }) {
             boîte de centrage capte les clics avant le motif 3D d'arrière-plan
             ou les cartes projet (qui réaffirment "auto" elles-mêmes). */}
         <div style={{ ...anim(0.1), position: "relative", zIndex: 1, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
-          <HoneycombGrid projects={projects.filter(p => !p.parentId)} onNavigate={onNavigate} widthVw={68} showLabels={false} />
+          <HoneycombGrid projects={projects.filter(p => !p.parentId)} onNavigate={onNavigate} cellsRef={cellsRef} labelHoverRef={labelHoverRef} widthVw={68} showLabels={false} />
         </div>
 
         {/* Col droite : switches + liens */}
@@ -332,7 +350,7 @@ function HomePage({ onNavigate, transitioning }) {
           justifyContent: "space-between", alignItems: "flex-end",
           padding: "36px 24px 40px 16px",
         }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-end", ...anim(0.3) }}>
+          <div data-exit-wave style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-end", ...anim(0.3) }}>
             <SwitchGroup label="Theme switcher">
               {[{ value: "light", icon: "☀️" }, { value: "dark", icon: "🌙" }].map(({ value, icon }) => (
                 <SwitchBtn key={value} active={theme === value} onClick={() => { if (theme !== value) toggleTheme(); }}>
@@ -348,7 +366,7 @@ function HomePage({ onNavigate, transitioning }) {
               ))}
             </SwitchGroup>
           </div>
-          <div style={{ ...anim(0.45), display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 12 }}>
+          <div data-exit-wave style={{ ...anim(0.45), display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 12 }}>
             <a
               href={CV_URL}
               download
@@ -410,6 +428,8 @@ function HomePage({ onNavigate, transitioning }) {
   /* ── Layout desktop : 3 colonnes 100vh ── */
   return (
     <div
+      ref={rootRef}
+      data-exiting={exitOrigin ? "" : undefined}
       style={{
         height: "100vh",
         display: "grid",
@@ -418,12 +438,7 @@ function HomePage({ onNavigate, transitioning }) {
         position: "relative",
       }}
     >
-      {/* Fond 3D — voir le commentaire équivalent du layout tablette plus haut. */}
-      {!transitioning && (
-        <div style={{ position: "absolute", inset: 0, zIndex: 0 }}>
-          <HexScene color={T.accent} bgColor={T.bg} cameraDistance={21.73} columnWidthFraction={0.52} fallback={null} />
-        </div>
-      )}
+      {/* Fond 3D : voir HomeBackdrop (monté au niveau de l'App). */}
 
       {/* ── Colonne gauche : identité ── */}
       <div
@@ -437,7 +452,7 @@ function HomePage({ onNavigate, transitioning }) {
         }}
       >
         {/* "Product Designer" — label premium */}
-        <div style={anim(0.2)}>
+        <div data-exit-wave style={anim(0.2)}>
           <span style={{
             fontFamily: "'Work Sans', sans-serif",
             fontSize: "clamp(9px, 0.68vw, 11px)",
@@ -455,7 +470,7 @@ function HomePage({ onNavigate, transitioning }) {
         </div>
 
         {/* ANTHONIN SAUTET — contraste ultralight / ultrabold */}
-        <div style={{ ...anim(0.32), marginTop: 14 }}>
+        <div data-exit-wave style={{ ...anim(0.32), marginTop: 14 }}>
           <h1 style={{ margin: 0, lineHeight: 0.95 }}>
             <span style={{
               display: "block",
@@ -483,7 +498,7 @@ function HomePage({ onNavigate, transitioning }) {
         </div>
 
         {/* Mentions légales — bas de colonne */}
-        <div style={{ ...anim(0.55), marginTop: "auto" }}>
+        <div data-exit-wave style={{ ...anim(0.55), marginTop: "auto" }}>
           <a
             href="/legal"
             onClick={(e) => { e.preventDefault(); onNavigate("/legal"); }}
@@ -509,7 +524,7 @@ function HomePage({ onNavigate, transitioning }) {
           sinon cette boîte de centrage capte les clics avant le motif 3D
           d'arrière-plan ou les cartes projet (qui réaffirment "auto"). ── */}
       <div style={{ ...anim(0.1), position: "relative", zIndex: 1, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
-        <HoneycombGrid projects={projects.filter(p => !p.parentId)} onNavigate={onNavigate} />
+        <HoneycombGrid projects={projects.filter(p => !p.parentId)} onNavigate={onNavigate} cellsRef={cellsRef} labelHoverRef={labelHoverRef} />
       </div>
 
       {/* ── Colonne droite : switches + CV + Mon Parcours ── */}
@@ -525,7 +540,7 @@ function HomePage({ onNavigate, transitioning }) {
         }}
       >
         {/* Switches en haut, alignés à droite */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-end", ...anim(0.3) }}>
+        <div data-exit-wave style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-end", ...anim(0.3) }}>
           <SwitchGroup label="Theme switcher">
             {[
               { value: "light", icon: "☀️", label: "Mode clair" },
@@ -557,7 +572,7 @@ function HomePage({ onNavigate, transitioning }) {
         </div>
 
         {/* CV + LinkedIn + Mon Parcours en bas, alignés à droite */}
-        <div style={{ ...anim(0.45), display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 16 }}>
+        <div data-exit-wave style={{ ...anim(0.45), display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 16 }}>
           {/* CV */}
           <a
             href={CV_URL}
@@ -653,9 +668,50 @@ function HomePage({ onNavigate, transitioning }) {
   );
 }
 
+// Fond 3D de l'accueil — pavage du motif sur tout le hero, calé sur la trame
+// du honeycomb. Monté au niveau de l'App plutôt que dans HomePage : pendant la
+// transition vers un projet, il survit à la navigation et passe au-dessus de
+// la page : il y pose le voile de la pause et rejoue l'onde inversée, où ses
+// pièces percent le voile sur la page de destination (voir HexCanvas). Sur une
+// page projet, il attend en sommeil, invisible, qu'une transition le réveille.
+function HomeBackdrop({ cellsRef, labelHoverRef, transition, dormant }) {
+  const { tokens: T } = useTheme();
+  // Au-dessus du contenu dès le clic quand on part d'une page projet (ses
+  // pièces la recouvrent), après l'effacement quand on part de l'accueil.
+  const aboveContent = transition && (transition.from === "page" || transition.phase !== "exit");
+  return (
+    <div
+      data-reveal-stage={aboveContent ? "" : undefined}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: aboveContent ? 310 : 0,
+        pointerEvents: "none",
+        visibility: dormant ? "hidden" : "visible",
+      }}
+    >
+      <HexScene
+        color={T.accent}
+        bgColor={T.bg}
+        cellsRef={cellsRef}
+        labelHoverRef={labelHoverRef}
+        exitOrigin={transition?.origin ?? null}
+        exitMode={transition?.from === "page" ? "cover" : "home"}
+        veiled={Boolean(transition) && transition.phase !== "exit"}
+        revealStart={transition?.phase === "reveal" ? transition.revealStart : null}
+        dormant={dormant}
+        fallback={null}
+      />
+    </div>
+  );
+}
+
 function RouteTransition({ transition }) {
   const { tokens: T, theme } = useTheme();
   if (!transition) return null;
+
+  // Ondes accueil ↔ projet : tout se joue dans le fond 3D (voir HomeBackdrop).
+  if (transition.type === "wave") return null;
 
   if (transition.type === "about") {
     const { phase, rect, label } = transition;
@@ -768,236 +824,7 @@ function RouteTransition({ transition }) {
     );
   }
 
-  if (transition.type === "back-project") {
-    const { phase, colors } = transition;
-    const closing = phase === "shrink";
-    const curve = "cubic-bezier(.36,0,.2,1)";
-
-    return (
-      <div
-        aria-hidden="true"
-        style={{
-          position: "fixed",
-          inset: 0,
-          background: `linear-gradient(135deg, ${colors.from} 0%, ${colors.to} 100%)`,
-          zIndex: 300,
-          pointerEvents: "none",
-          overflow: "hidden",
-          opacity: closing ? 0 : 1,
-          transform: closing ? "scale(0.88)" : "scale(1)",
-          transition: [
-            `opacity .55s ease-out`,
-            `transform .65s ${curve}`,
-          ].join(", "),
-        }}
-      >
-        <HexScene
-          color={colors.to}
-          cameraDistance={9}
-          style={{
-            position: "absolute",
-            inset: 0,
-            mixBlendMode: "screen",
-            maskImage: "radial-gradient(circle at center, black 74%, transparent 100%)",
-            WebkitMaskImage: "radial-gradient(circle at center, black 74%, transparent 100%)",
-            opacity: closing ? 0.2 : 0.58,
-            transition: `opacity .55s ease-out`,
-          }}
-          fallback={
-            <div
-              style={{
-                position: "absolute",
-                inset: 0,
-                backgroundImage: HEX_MESH_BG,
-                backgroundRepeat: "repeat",
-                opacity: closing ? 0.2 : 0.58,
-                mixBlendMode: "screen",
-                maskImage: "radial-gradient(circle at center, black 74%, transparent 100%)",
-                WebkitMaskImage: "radial-gradient(circle at center, black 74%, transparent 100%)",
-                transition: `opacity .55s ease-out`,
-              }}
-            />
-          }
-        />
-      </div>
-    );
-  }
-
-  const { phase, rect, colors, title, subtitle, tasks = [] } = transition;
-  const expanded = phase !== "idle";
-  const faded = phase === "fade";
-  const curve = "cubic-bezier(.52,0,.24,1)";
-  const VIEWPORT_SIZE = { width: window.innerWidth, height: window.innerHeight };
-
-  const contentOpacity = (delay) => ({
-    opacity: faded ? 0 : expanded ? 1 : 0,
-    transition: `opacity .38s ease-in-out ${faded ? "0s" : `${delay}s`}`,
-  });
-
-  return (
-    <div
-      aria-hidden="true"
-      style={{
-        position: "fixed",
-        left: expanded ? 0 : rect.left,
-        top: expanded ? 0 : rect.top,
-        width: expanded ? "100vw" : rect.width,
-        height: expanded ? "100vh" : rect.height,
-        borderRadius: expanded ? 0 : T.radius,
-        background: `linear-gradient(135deg, ${colors.from} 0%, ${colors.to} 100%)`,
-        zIndex: 300,
-        pointerEvents: "none",
-        overflow: "hidden",
-        opacity: faded ? 0 : 1,
-        transform: faded ? "scale(1.008)" : "scale(1)",
-        transition: [
-          `left .90s ${curve}`,
-          `top .90s ${curve}`,
-          `width .90s ${curve}`,
-          `height .90s ${curve}`,
-          `border-radius .90s ${curve}`,
-          "opacity .52s ease-out",
-          "transform .52s ease-out",
-        ].join(", "),
-        boxShadow: expanded
-          ? "0 32px 80px rgba(0,0,0,0.18)"
-          : "0 20px 50px rgba(26,75,92,0.16)",
-      }}
-    >
-      {/* Grille décorative — taille fixe (viewport) + position compensée plutôt
-          que 100%/inset:0 du panneau : le panneau lui-même anime width/height
-          en CSS, et un Canvas WebGL qui suit cette taille en direct via
-          ResizeObserver reste invisible jusqu'à la fin de l'animation
-          (le navigateur retarde le ResizeObserver tant que le parent est en
-          cours de transition de layout). Ici le Canvas garde une taille
-          constante dès le montage ; c'est le panneau (overflow:hidden) qui
-          fait le cadrage. */}
-      <HexScene
-        color={colors.to}
-        cameraDistance={9}
-        fixedSize={VIEWPORT_SIZE}
-        style={{
-          position: "absolute",
-          width: "100vw",
-          height: "100vh",
-          left: expanded ? 0 : -rect.left,
-          top: expanded ? 0 : -rect.top,
-          mixBlendMode: "screen",
-          maskImage: "radial-gradient(circle at center, black 74%, transparent 100%)",
-          WebkitMaskImage: "radial-gradient(circle at center, black 74%, transparent 100%)",
-          opacity: expanded ? 0.58 : 0.32,
-          transition: [`left .90s ${curve}`, `top .90s ${curve}`, `opacity .6s ${curve}`].join(", "),
-        }}
-        fallback={
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              backgroundImage: HEX_MESH_BG,
-              backgroundRepeat: "repeat",
-              opacity: expanded ? 0.58 : 0.32,
-              mixBlendMode: "screen",
-              maskImage: "radial-gradient(circle at center, black 74%, transparent 100%)",
-              WebkitMaskImage: "radial-gradient(circle at center, black 74%, transparent 100%)",
-              transition: `opacity .6s ${curve}`,
-            }}
-          />
-        }
-      />
-      <div
-        style={{
-          position: "absolute",
-          inset: 0,
-          background:
-            "linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0) 28%, rgba(10,20,24,0.1) 100%)",
-        }}
-      />
-
-      {/* Contenu centré — positionné uniquement par transform, pas de left/top animés */}
-      <div
-        style={{
-          position: "absolute",
-          left: "50%",
-          top: "50%",
-          transform: "translate(-50%, -50%)",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: 12,
-          textAlign: "center",
-        }}
-      >
-        {/* Titre */}
-        <div
-          style={{
-            color: "rgba(255,255,255,0.88)",
-            fontFamily: "'Work Sans', sans-serif",
-            fontSize: "clamp(32px, 6vw, 72px)",
-            fontWeight: 700,
-            letterSpacing: "-0.03em",
-            whiteSpace: "nowrap",
-            ...contentOpacity(0.22),
-          }}
-        >
-          {title}
-        </div>
-
-        {/* Sous-titre */}
-        {subtitle && (
-          <div
-            style={{
-              color: "rgba(255,255,255,0.55)",
-              fontFamily: "'Work Sans', sans-serif",
-              fontSize: "clamp(14px, 1.8vw, 20px)",
-              fontWeight: 300,
-              letterSpacing: "0.01em",
-              whiteSpace: "nowrap",
-              ...contentOpacity(0.34),
-            }}
-          >
-            {subtitle}
-          </div>
-        )}
-
-        {/* Gélules */}
-        {tasks.length > 0 && (
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "nowrap",
-              justifyContent: "center",
-              gap: 7,
-              marginTop: 4,
-            }}
-          >
-            {tasks.map((task, i) => (
-              <span
-                key={task}
-                style={{
-                  padding: "6px 12px",
-                  borderRadius: 999,
-                  background: "rgba(255,255,255,0.11)",
-                  border: "1px solid rgba(255,255,255,0.22)",
-                  color: "rgba(255,255,255,0.88)",
-                  fontFamily: "'Work Sans', sans-serif",
-                  fontSize: 12,
-                  fontWeight: 600,
-                  letterSpacing: "0.04em",
-                  backdropFilter: "blur(8px)",
-                  WebkitBackdropFilter: "blur(8px)",
-                  whiteSpace: "nowrap",
-                  flexShrink: 0,
-                  ...contentOpacity(0.44 + i * 0.06),
-                }}
-              >
-                {task}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
+  return null;
 }
 
 function BackToTopButton({ visible }) {
@@ -1059,12 +886,27 @@ export default function App() {
   const [currentPath, setCurrentPath] = useState(window.location.pathname || "/");
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [routeTransition, setRouteTransition] = useState(null);
+  // Cellules du honeycomb (le fond 3D cale son motif central sur la cellule du
+  // milieu et pave ses copies sur la même trame) et carte survolée avec le
+  // côté de son étiquette (le fond efface l'hex où s'affiche le texte).
+  const homeCellsRef = useRef([]);
+  const labelHoverRef = useRef(null);
+
   const { isMobile, isTablet } = useBreakpoint();
   const { lang } = useLanguage();
-  const { tokens: T } = useTheme();
   const { projects } = useContent();
   const transitionTimers = useRef([]);
-  const lastProjectEntry = useRef(null);
+
+  // Sur une page projet, le fond 3D est monté d'avance, invisible et en
+  // sommeil, pour qu'un retour ou un changement de projet démarre sans le coût
+  // d'initialisation WebGL — avec un délai, pour ne pas le faire payer au
+  // chargement de la page. `backdropPath` = page projet où il peut dormir.
+  const [backdropPath, setBackdropPath] = useState(null);
+  useEffect(() => {
+    if (isMobile || !currentPath.startsWith("/projects/") || backdropPath === currentPath) return;
+    const timer = window.setTimeout(() => setBackdropPath(currentPath), 1200);
+    return () => window.clearTimeout(timer);
+  }, [currentPath, isMobile, backdropPath]);
 
   useEffect(() => {
     return () => {
@@ -1175,26 +1017,66 @@ export default function App() {
 
   const navigate = (path, options = {}) => {
     const transition = options.transition;
-    const shouldAnimateProjectRoute =
-      transition &&
-      transition.type === "project" &&
+    // Ondes : accueil → projet, projet → accueil, projet → autre projet.
+    const shouldAnimateWave =
+      transition?.type === "wave" &&
       !isMobile &&
-      currentPath === "/" &&
-      path.startsWith("/projects/");
+      hasWebGL() &&
+      !prefersReducedMotion() &&
+      path !== currentPath &&
+      ((currentPath === "/" && path.startsWith("/projects/")) ||
+        (currentPath.startsWith("/projects/") && (path === "/" || path.startsWith("/projects/"))));
     const shouldAnimateAboutRoute =
       transition &&
       transition.type === "about" &&
       !isMobile &&
       currentPath === "/" &&
       path === "/about";
-    const shouldAnimateBackProject =
-      transition?.type === "back-project" &&
-      !isMobile &&
-      currentPath.startsWith("/projects/") &&
-      path === "/";
 
-    if (!shouldAnimateProjectRoute && !shouldAnimateAboutRoute && !shouldAnimateBackProject) {
+    if (routeTransition?.type === "wave") return; // une onde à la fois
+
+    if (!shouldAnimateWave && !shouldAnimateAboutRoute) {
       applyNavigation(path);
+      return;
+    }
+
+    if (shouldAnimateWave) {
+      // Onde de choc depuis le point de clic vers l'écran uni, pause, puis
+      // onde inversée où le motif reconstruit la page de destination (tout se
+      // joue dans HomeBackdrop). Depuis l'accueil, ses pièces bleues et ses
+      // blocs s'effacent (voir HomePage) ; depuis une page projet, des pièces
+      // couleur de fond la recouvrent.
+      transitionTimers.current.forEach((timer) => window.clearTimeout(timer));
+      transitionTimers.current = [];
+
+      const from = currentPath === "/" ? "home" : "page";
+      // Arrivée sur un projet : le fond, déjà monté, y reste en sommeil.
+      if (path.startsWith("/projects/")) setBackdropPath(path);
+      const exitMs = from === "home" ? EXIT_MS : COVER_MS;
+      const origin = { ...transition.origin, t: performance.now() };
+      setRouteTransition({ type: "wave", from, phase: "exit", origin });
+
+      // Voile plein, navigation dessous, pause, puis onde inversée (motif 3D
+      // et voile sur la même horloge : revealStart).
+      transitionTimers.current.push(
+        window.setTimeout(() => {
+          setRouteTransition((current) => (current ? { ...current, phase: "veil" } : current));
+        }, exitMs)
+      );
+      transitionTimers.current.push(
+        // Laisse au canvas une frame ou deux pour poser son voile.
+        window.setTimeout(() => applyNavigation(path), exitMs + 60)
+      );
+      transitionTimers.current.push(
+        window.setTimeout(() => {
+          setRouteTransition((current) =>
+            current ? { ...current, phase: "reveal", revealStart: performance.now() } : current
+          );
+        }, exitMs + PAUSE_MS)
+      );
+      transitionTimers.current.push(
+        window.setTimeout(() => setRouteTransition(null), exitMs + PAUSE_MS + REVEAL_MS)
+      );
       return;
     }
 
@@ -1239,86 +1121,25 @@ export default function App() {
 
       return;
     }
-
-    if (shouldAnimateBackProject) {
-      const entry = lastProjectEntry.current;
-      const projectId = currentPath.replace("/projects/", "");
-      const colors = entry?.colors || PROJECT_COLORS[projectId] || { from: T.accent, to: T.accentMid };
-
-      transitionTimers.current.forEach((timer) => window.clearTimeout(timer));
-      transitionTimers.current = [];
-
-      setRouteTransition({ type: "back-project", phase: "cover", colors });
-
-      // Naviguer immédiatement (l'overlay couvre tout)
-      transitionTimers.current.push(
-        window.setTimeout(() => applyNavigation(path), 20)
-      );
-
-      // Déclencher le scale-down + fade
-      transitionTimers.current.push(
-        window.setTimeout(() => {
-          setRouteTransition((curr) => (curr ? { ...curr, phase: "shrink" } : curr));
-        }, 120)
-      );
-
-      // Cleanup après la fin de l'animation (~650ms)
-      transitionTimers.current.push(
-        window.setTimeout(() => setRouteTransition(null), 800)
-      );
-
-      return;
-    }
-
-    const colors = PROJECT_COLORS[transition.projectId] || { from: T.accent, to: T.accentMid };
-    lastProjectEntry.current = { rect: transition.rect, projectId: transition.projectId, colors };
-
-    transitionTimers.current.forEach((timer) => window.clearTimeout(timer));
-    transitionTimers.current = [];
-
-    setRouteTransition({
-      type: "project",
-      phase: "idle",
-      rect: transition.rect,
-      title: transition.title,
-      subtitle: transition.subtitle,
-      tasks: transition.tasks,
-      colors,
-    });
-
-    // expand: overlay commence à s'étendre (~900ms)
-    transitionTimers.current.push(
-      window.setTimeout(() => {
-        setRouteTransition((current) => (current ? { ...current, phase: "expand" } : current));
-      }, 20)
-    );
-
-    // navigate: l'overlay couvre ~65% de l'écran à ce stade
-    transitionTimers.current.push(
-      window.setTimeout(() => {
-        applyNavigation(path);
-      }, 560)
-    );
-
-    // fade: 120ms après la fin de l'expansion (t=20+900=920ms)
-    transitionTimers.current.push(
-      window.setTimeout(() => {
-        setRouteTransition((current) => (current ? { ...current, phase: "fade" } : current));
-      }, 1040)
-    );
-
-    // cleanup: après le fade (.52s)
-    transitionTimers.current.push(
-      window.setTimeout(() => {
-        setRouteTransition(null);
-      }, 1600)
-    );
   };
 
   const isDesktopHome = currentPath === "/";
+  const waveTransition = routeTransition?.type === "wave" ? routeTransition : null;
+  // Pas de fond 3D pendant les autres transitions : leur propre Canvas ne
+  // s'initialise pas si un second tourne déjà (voir hexSlot.js).
+  const showHomeBackdrop =
+    !isMobile && (waveTransition || (!routeTransition && (currentPath === "/" || currentPath === backdropPath)));
 
   return (
     <>
+      {showHomeBackdrop && (
+        <HomeBackdrop
+          cellsRef={homeCellsRef}
+          labelHoverRef={labelHoverRef}
+          transition={waveTransition}
+          dormant={!waveTransition && currentPath !== "/"}
+        />
+      )}
       {!isDesktopHome && <ProgressBar />}
       {!isDesktopHome && (
         <Navbar
@@ -1341,7 +1162,12 @@ export default function App() {
           onNavigate={navigate}
         />
       ) : (
-        <HomePage onNavigate={navigate} transitioning={!!routeTransition} />
+        <HomePage
+          onNavigate={navigate}
+          exitOrigin={waveTransition?.from === "home" ? waveTransition.origin : null}
+          cellsRef={homeCellsRef}
+          labelHoverRef={labelHoverRef}
+        />
       )}
       <RouteTransition transition={routeTransition} />
       <BackToTopButton visible={showBackToTop} />

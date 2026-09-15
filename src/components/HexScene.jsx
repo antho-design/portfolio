@@ -44,6 +44,9 @@ export default function HexScene({ fallback = null, style, fixedSize, ...props }
   // du canvas) : sinon bouger la souris ailleurs sur la page compterait comme
   // de l'inactivité et lancerait les animations automatiques.
   const lastActivityRef = useRef(performance.now());
+  // Dernier clic n'importe où sur la page (px écran) : point d'impact de
+  // l'onde de choc du motif.
+  const clickRef = useRef({ x: 0, y: 0, t: 0 });
 
   useEffect(() => {
     setEnabled(hasWebGL() && !prefersReducedMotion());
@@ -68,11 +71,16 @@ export default function HexScene({ fallback = null, style, fixedSize, ...props }
   useEffect(() => {
     if (!enabled || demoted || !containerRef.current) return;
     const el = containerRef.current;
+    // Écoute au niveau de la FENÊTRE : le canvas est en fond, sous la typo,
+    // les menus et les cartes, qui captent les événements avant lui. Le
+    // curseur est "sur la scène" dès qu'il est dans le rectangle du conteneur.
     const onMove = (e) => {
-      pointerActiveRef.current = true;
       const p = pointerPxRef.current;
       const now = performance.now();
       lastActivityRef.current = now;
+      const r = el.getBoundingClientRect();
+      pointerActiveRef.current =
+        e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
       const dt = (now - p.t) / 1000;
       if (p.t && dt > 0 && dt < 0.2) {
         p.vx = (e.clientX - p.x) / dt;
@@ -88,18 +96,18 @@ export default function HexScene({ fallback = null, style, fixedSize, ...props }
     const onLeave = () => {
       pointerActiveRef.current = false;
     };
-    const onActivity = () => {
+    const onDown = (e) => {
       lastActivityRef.current = performance.now();
+      if (e.button !== 0) return;
+      clickRef.current = { x: e.clientX, y: e.clientY, t: performance.now() };
     };
-    el.addEventListener("pointermove", onMove);
-    el.addEventListener("pointerleave", onLeave);
-    window.addEventListener("pointermove", onActivity, { passive: true });
-    window.addEventListener("pointerdown", onActivity, { passive: true });
+    window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("pointerdown", onDown, { passive: true });
+    document.documentElement.addEventListener("pointerleave", onLeave);
     return () => {
-      el.removeEventListener("pointermove", onMove);
-      el.removeEventListener("pointerleave", onLeave);
-      window.removeEventListener("pointermove", onActivity);
-      window.removeEventListener("pointerdown", onActivity);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerdown", onDown);
+      document.documentElement.removeEventListener("pointerleave", onLeave);
     };
   }, [enabled, demoted]);
 
@@ -108,7 +116,7 @@ export default function HexScene({ fallback = null, style, fixedSize, ...props }
   return (
     <div ref={containerRef} style={{ width: "100%", height: "100%", ...style }}>
       <Suspense fallback={fallback}>
-        <HexCanvas {...props} sizeRef={sizeRef} pointerActiveRef={pointerActiveRef} pointerPxRef={pointerPxRef} lastActivityRef={lastActivityRef} />
+        <HexCanvas {...props} sizeRef={sizeRef} pointerActiveRef={pointerActiveRef} pointerPxRef={pointerPxRef} lastActivityRef={lastActivityRef} clickRef={clickRef} />
       </Suspense>
     </div>
   );

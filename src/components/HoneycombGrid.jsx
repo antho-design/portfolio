@@ -91,7 +91,7 @@ function HexLabel({ project, side }) {
   );
 }
 
-export default function HoneycombGrid({ projects, onNavigate, widthVw = 52, showLabels = true }) {
+export default function HoneycombGrid({ projects, onNavigate, cellsRef, labelHoverRef, widthVw = 52, showLabels = true }) {
   const [hoveredIdx, setHoveredIdx] = useState(null);
   const { HW, HH, NEG, OFFSET, LABEL_W } = hexVars(widthVw);
 
@@ -109,6 +109,13 @@ export default function HoneycombGrid({ projects, onNavigate, widthVw = 52, show
     return (
       <div
         key={slotIdx}
+        // Les cellules servent de repère au fond 3D : la centrale ancre le
+        // motif (même taille, même centre), ses voisines donnent la trame
+        // des copies (voir HexCanvas).
+        ref={(el) => {
+          if (cellsRef) cellsRef.current[slotIdx] = el;
+        }}
+        data-exit-wave
         style={{
           position: "relative",
           width: HW,
@@ -118,8 +125,16 @@ export default function HoneycombGrid({ projects, onNavigate, widthVw = 52, show
           // que le motif 3D d'arrière-plan en dessous reste survolable.
           pointerEvents: project ? "auto" : "none",
         }}
-        onMouseEnter={project ? () => setHoveredIdx(slotIdx) : undefined}
-        onMouseLeave={project ? () => setHoveredIdx(null) : undefined}
+        // Le fond 3D retourne l'hex où s'affichent les infos du projet (voir
+        // HexCanvas) : on lui signale la carte survolée et le côté du texte.
+        onMouseEnter={project ? () => {
+          setHoveredIdx(slotIdx);
+          if (labelHoverRef && showLabels) labelHoverRef.current = { slotIdx, side };
+        } : undefined}
+        onMouseLeave={project ? () => {
+          setHoveredIdx(null);
+          if (labelHoverRef) labelHoverRef.current = null;
+        } : undefined}
       >
         {/* Side label */}
         {project && showLabels && (
