@@ -24,36 +24,28 @@ Le site sera accessible sur `http://localhost:5173`
 
 ## Structure du projet
 
+Le site repart d'une page blanche : la mise en page est à reconstruire.
+Les textes et images de l'ancien site sont rangés dans `content/`
+(voir [content/README.md](content/README.md)).
+
 ```
 portfolio-anthonin/
-├── index.html              ← Point d'entrée HTML
-├── package.json            ← Dépendances & scripts
-├── vite.config.js          ← Configuration Vite
-├── public/                 ← Fichiers statiques (favicon, images…)
+├── index.html      ← Point d'entrée HTML (titre, description)
+├── package.json    ← Dépendances & scripts
+├── vite.config.js  ← Configuration Vite
+├── public/         ← Fichiers statiques servis tels quels (favicon)
+├── content/        ← Textes et images archivés de l'ancien site
+│   ├── texts/      ← projets, textes d'interface, infos du site (FR + EN)
+│   └── assets/     ← images des projets, portrait, CV, motif
 └── src/
-    ├── main.jsx            ← Initialisation React
-    ├── App.jsx             ← Composant principal (assemble les sections)
-    ├── assets/
-    │   └── motif.svg       ← Motif géométrique original
-    ├── components/
-    │   ├── About.jsx       ← Section À propos
-    │   ├── Experience.jsx  ← Section Parcours / Timeline
-    │   ├── Footer.jsx      ← Pied de page
-    │   ├── Hero.jsx        ← Section d'accueil
-    │   ├── MotifSVG.jsx    ← Composant du motif identité visuelle
-    │   ├── Navbar.jsx      ← Barre de navigation fixe
-    │   ├── ProjectCard.jsx ← Carte de projet
-    │   └── UI.jsx          ← Composants partagés (Reveal, ProgressBar…)
-    ├── data/
-    │   └── content.js      ← Données des projets, expériences, compétences
-    ├── hooks/
-    │   └── useInView.js    ← Hooks personnalisés (scroll, intersection)
-    └── styles/
-        ├── global.css      ← Styles globaux
-        └── tokens.js       ← Design tokens (couleurs, espacements…)
+    ├── main.jsx    ← Initialisation React
+    ├── App.jsx     ← Page (vide pour l'instant)
+    └── index.css   ← Styles de base
 ```
 
-## Design Tokens
+## Ancien design (pour référence)
+
+### Design Tokens
 
 | Token        | Valeur    | Usage                    |
 |-------------|-----------|--------------------------|
@@ -63,7 +55,7 @@ portfolio-anthonin/
 | text        | `#1A1A1A` | Texte principal          |
 | textMuted   | `#888888` | Texte secondaire         |
 
-## Typographie
+### Typographie
 
 - **Police** : Work Sans (Google Fonts)
 - **Nom** : ANTHONIN (weight 200) + SAUTET (weight 700)
@@ -71,13 +63,10 @@ portfolio-anthonin/
 
 ## Déploiement
 
-```bash
-# Générer le build de production
-npm run build
-```
-
-Le dossier `dist/` contient le site statique prêt à être uploadé sur OVH via FTP.
+Chaque push sur `main` déclenche le workflow GitHub Actions
+(`.github/workflows`) qui construit le site et l'envoie sur OVH par FTP.
+Travailler sur une autre branche tant que la refonte n'est pas prête.
 
 ## Modifier le contenu
 
-Toutes les données sont dans `src/data/content.js`. Pour ajouter un projet, ajoutez un objet dans le tableau `PROJECTS`. Pour modifier les expériences, éditez `EXPERIENCES`.
+Les textes sont dans `content/texts/` et les images dans `content/assets/`.
